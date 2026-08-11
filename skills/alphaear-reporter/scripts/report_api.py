@@ -6,10 +6,34 @@ AlphaEar Reporter Python API
 
 from typing import List, Dict, Any, Optional
 import asyncio
+import sys
+from pathlib import Path
 from loguru import logger
 
-from skills.alphaear-reporter.scripts.report_generator import ReportGenerator
-from skills.alphaear-reporter.scripts.utils.database_manager import DatabaseManager
+# The reporter skill directory name contains a hyphen (alphaear-reporter),
+# which makes absolute imports like "from skills.alphaear-reporter.scripts.foo"
+# invalid Python syntax.  We create a synthetic package namespace so imports
+# work whether this module is used standalone or as part of the skill package.
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_ROOT_DIR = _SCRIPTS_DIR.parent.parent
+
+if "alphaear_reporter" not in sys.modules:
+    import types
+    _pkg_name = "alphaear_reporter"
+    _pkg = types.ModuleType(_pkg_name)
+    _pkg.__path__ = [str(_SCRIPTS_DIR.parent)]
+    sys.modules[_pkg_name] = _pkg
+    _scripts_pkg = types.ModuleType(f"{_pkg_name}.scripts")
+    _scripts_pkg.__path__ = [str(_SCRIPTS_DIR)]
+    sys.modules[f"{_pkg_name}.scripts"] = _scripts_pkg
+    for _d in (_ROOT_DIR, _SCRIPTS_DIR):
+        if str(_d) not in sys.path:
+            sys.path.insert(0, str(_d))
+    from alphaear_reporter.scripts.report_generator import ReportGenerator
+    from alphaear_reporter.scripts.utils.database_manager import DatabaseManager
+else:
+    from .report_generator import ReportGenerator
+    from .utils.database_manager import DatabaseManager
 
 
 class ReportAPI:
@@ -80,6 +104,7 @@ class ReportAPI:
         )
 
         # 生成完整 HTML
+        markdown_body = report["markdown"].replace("\n", "<br>")
         html_template = f"""<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -130,7 +155,7 @@ class ReportAPI:
     </style>
 </head>
 <body>
-    {report['markdown'].replace('\n', '<br>')}
+    {markdown_body}
 </body>
 </html>
 """

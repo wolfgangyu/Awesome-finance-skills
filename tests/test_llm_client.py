@@ -1,6 +1,5 @@
 import pytest
-from skills.alphaear-reporter.scripts.utils.llm.default_client import DefaultLLMClient
-from skills.alphaear-reporter.scripts.utils.llm.router import ModelRouter
+from tests._import_helper import DefaultLLMClient, ModelRouter
 
 
 class MockModelRouter:

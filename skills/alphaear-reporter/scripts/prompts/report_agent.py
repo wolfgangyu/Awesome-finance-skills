@@ -1,6 +1,41 @@
 
+from typing import List, Optional
+
 
 # 訊號聚類別提示
+
+def format_signal_for_report(signal: any, index: int, cite_keys: Optional[list] = None) -> str:
+    """格式化单个訊號供研报生成使用"""
+    from ..schema.models import InvestmentSignal
+
+    if isinstance(signal, dict):
+        try:
+            sig_obj = InvestmentSignal(**signal)
+        except Exception:
+            return f"--- 訊號 [{index}] ---\n標題: {signal.get('title')}\n內容: {signal.get('content', '')[:500]}"
+    else:
+        sig_obj = signal
+
+    chain_str = " -> ".join([f"{n.node_name}({n.impact_type})" for n in sig_obj.transmission_chain])
+
+    text = f"--- 訊號 [{index}] ---\n"
+    text += f"標題: {sig_obj.title}\n"
+    text += f"邏輯摘要: {sig_obj.summary}\n"
+    text += f"傳導鏈條: {chain_str}\n"
+    text += f"ISQ 評分: 情緒({sig_obj.sentiment_score}), 確定性({sig_obj.confidence}), 強度({sig_obj.intensity})\n"
+    text += f"預期博弈: 時窗({sig_obj.expected_horizon}), 預期差({sig_obj.price_in_status})\n"
+
+    tickers = ", ".join([f"{t.get('name')}({t.get('ticker')})" for t in sig_obj.impact_tickers])
+    if tickers:
+        text += f"受影響標的: {tickers}\n"
+
+    # Stable bibliography-style citation keys (LaTeX/BibTeX-like)
+    if cite_keys:
+        joined = " ".join([f"[@{k}]" for k in cite_keys if k])
+        if joined:
+            text += f"引用: {joined}\n"
+
+    return text
 
 def get_cluster_planner_instructions(signals_text: str, user_query: Optional[str] = None) -> str:
     """

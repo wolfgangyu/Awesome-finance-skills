@@ -9,10 +9,37 @@ import argparse
 import json
 import asyncio
 import sys
+from pathlib import Path
 from typing import List, Dict, Any
 
-from skills.alphaear-reporter.scripts.report_generator import ReportGenerator
-from skills.alphaear-reporter.scripts.utils.database_manager import DatabaseManager
+# The reporter skill directory name contains a hyphen (alphaear-reporter),
+# which makes absolute imports like "from skills.alphaear-reporter.scripts.foo"
+# invalid Python syntax (hyphen is parsed as subtraction operator).
+# We create a synthetic package namespace (alphaear_reporter) so the code
+# inside sub-modules can resolve their relative imports correctly.
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_ROOT_DIR = _SCRIPTS_DIR.parent.parent  # repo root
+
+# Always set up the synthetic package when running directly or when not
+# already part of the package hierarchy.
+if "alphaear_reporter" not in sys.modules:
+    import types
+    _pkg_name = "alphaear_reporter"
+    _pkg = types.ModuleType(_pkg_name)
+    _pkg.__path__ = [str(_SCRIPTS_DIR.parent)]
+    sys.modules[_pkg_name] = _pkg
+    _scripts_pkg = types.ModuleType(f"{_pkg_name}.scripts")
+    _scripts_pkg.__path__ = [str(_SCRIPTS_DIR)]
+    sys.modules[f"{_pkg_name}.scripts"] = _scripts_pkg
+    for _d in (_ROOT_DIR, _SCRIPTS_DIR):
+        if str(_d) not in sys.path:
+            sys.path.insert(0, str(_d))
+    from alphaear_reporter.scripts.report_generator import ReportGenerator
+    from alphaear_reporter.scripts.utils.database_manager import DatabaseManager
+else:
+    # Already part of the synthetic package — use package-relative imports
+    from .report_generator import ReportGenerator
+    from .utils.database_manager import DatabaseManager
 
 
 async def generate_report_cli(args: argparse.Namespace) -> None:
@@ -56,7 +83,7 @@ def main():
     """CLI 主入口"""
     parser = argparse.ArgumentParser(
         description="AlphaEar Reporter CLI - 生成金融研究報告",
-        epilog="範例: report_cli --signals '[{"title": "台積電營收", "content": "...", "ticker": "2330.TW"}]' --output line"
+        epilog='範例: report_cli --signals \'[{"title": "台積電營收", "content": "...", "ticker": "2330.TW"}]\' --output line'
     )
 
     # 必要參數
@@ -64,7 +91,7 @@ def main():
         "--signals",
         type=str,
         required=True,
-        help="輸入訊號的 JSON 字串，格式: [{"title": "...", "content": "...", "ticker": "..."}]"
+        help='輸入訊號的 JSON 字串，格式: [{"title": "...", "content": "...", "ticker": "..."}]'
     )
 
     # 可選參數

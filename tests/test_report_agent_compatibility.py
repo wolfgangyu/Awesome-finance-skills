@@ -1,7 +1,6 @@
 import pytest
 from unittest.mock import patch, MagicMock
-from skills.alphaear-reporter.scripts.report_agent import ReportAgent
-from skills.alphaear-reporter.scripts.utils.database_manager import DatabaseManager
+from tests._import_helper import ReportAgent, DatabaseManager
 
 
 @pytest.mark.asyncio

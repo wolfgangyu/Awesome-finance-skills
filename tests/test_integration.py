@@ -10,11 +10,7 @@ AlphaEar Reporter 整合測試
 import pytest
 import json
 from unittest.mock import patch, MagicMock
-from skills.alphaear-reporter.scripts.report_generator import ReportGenerator
-from skills.alphaear-reporter.scripts.report_cli import generate_report_cli
-from skills.alphaear-reporter.scripts.report_api import ReportAPI
-from skills.alphaear-reporter.scripts.report_agent import ReportAgent
-from skills.alphaear-reporter.scripts.utils.database_manager import DatabaseManager
+from tests._import_helper import ReportGenerator, generate_report_cli, ReportAPI, ReportAgent, DatabaseManager
 
 
 @pytest.fixture
