@@ -14,6 +14,7 @@ import sys
 import asyncio
 import sqlite3
 import re
+import time
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
@@ -278,7 +279,14 @@ async def main() -> int:
     parser.add_argument("--output", type=str, default="markdown", choices=["markdown", "json", "line"])
     parser.add_argument("--skip-reporter", action="store_true", help="只做補分不觸發 Reporter")
     parser.add_argument("--hook-only", action="store_true", help="只檢查 Hook 不生成報告")
+    parser.add_argument("--tz", type=str, default="Asia/Taipei", help="時區 (IANA 格式)，用於顯示與日誌時間戳記")
     args = parser.parse_args()
+
+    # 設定時區供 print_summary 使用
+    import os
+    os.environ["TZ"] = args.tz
+    if hasattr(time, "tzset"):
+        time.tzset()
 
     date_utc = args.date or datetime.now().strftime("%Y-%m-%d")
 

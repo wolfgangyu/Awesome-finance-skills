@@ -74,3 +74,51 @@ python3 ~/Awesome-finance-skills/scripts/cron_pipeline.py --market both
 ```
 
 或加上 `--skip-reporter`（純情緒分析）。
+
+---
+
+## 建議生產排程（台股為主）
+
+> **關鍵**：台股開盤前需反映美股隔夜行情。美股收盤時間隨夏/冬令不同：
+> - **夏令 (3–11 月)**：美股收盤 **04:00** 台北時間
+> - **冬令 (11–3 月)**：美股收盤 **05:00** 台北時間
+
+### 夏令時間排程表
+
+| 台北時間 | Job | 用途 |
+|---|---|---|
+| **05:00** | `alphaear-news US close` | 美股收盤新聞抓取 |
+| **05:15** | `alphaear-sentiment US close` | 美收盤情緒分析 → 給 07:45 台盤前參考 |
+| **07:30** | `alphaear-news Taiwan pre-market` | 台股開盤前新聞（含美股隔夜、歐股、期貨） |
+| **07:45** | `alphaear-sentiment Taiwan pre-market` | **盤前情緒報告**（含美股隔夜影響、期貨缺口、重大新聞） |
+| **14:15** | `alphaear-news Taiwan close` | 收盤後新聞抓取（13:30 收盤、新聞約 14:00–14:30 齊發） |
+| **14:30** | `alphaear-sentiment Taiwan close` | **收盤情緒報告**（盤中題材、外資買賣超、法人動向） |
+
+### 冬令時間排程表
+
+| 台北時間 | Job | 用途 |
+|---|---|---|
+| **06:00** | `alphaear-news US close` | 美股收盤新聞抓取（順延 1 小時） |
+| **06:15** | `alphaear-sentiment US close` | 美收盤情緒分析 |
+| **07:30** | `alphaear-news Taiwan pre-market` | 不變（台股開盤固定 09:00） |
+| **07:45** | `alphaear-sentiment Taiwan pre-market` | 不變 |
+| **14:15** | `alphaear-news Taiwan close` | 不變 |
+| **14:30** | `alphaear-sentiment Taiwan close` | 不變 |
+
+### 快速部署指令（夏令）
+
+```bash
+# 美股收盤
+hermes cron edit <US_NEWS_ID>  --schedule "0 5 * * 1-5"
+hermes cron edit <US_SENT_ID>  --schedule "15 5 * * 1-5"
+
+# 台股盤前
+hermes cron edit <TW_PRE_NEWS_ID>  --schedule "30 7 * * 1-5"
+hermes cron edit <TW_PRE_SENT_ID>  --schedule "45 7 * * 1-5"
+
+# 台股收盤（新增兩支）
+hermes cron create "15 14 * * 1-5" "Run ~/cron-scripts/run_alphaear_news.sh then read the log tail and summarize what was fetched." --name "alphaear-news Taiwan close" --deliver local
+hermes cron create "30 14 * * 1-5" "執行 python3 ~/Awesome-finance-skills/scripts/cron_pipeline.py --market tw" --name "alphaear-sentiment Taiwan close" --deliver origin
+```
+
+> ⚠️ 夏/冬令切換需手動執行上述 `hermes cron edit --schedule`。未來若需自動化，可在 `cron_pipeline.py` 加入 `--tz` 參數並配合系統時區。
