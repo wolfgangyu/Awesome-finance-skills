@@ -13,6 +13,7 @@ import json
 import sys
 import asyncio
 import sqlite3
+import re
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
@@ -61,6 +62,8 @@ HOOK_THRESHOLDS = {
     "strong_positive": 0.6,    # 大單/利多
     "ai_keywords": ["nvidia", "輝達", "台積電", "ai", "人工智慧", "半導體", "晶片"],
 }
+# 排除容易與股票代碼衝突的常見英文縮寫
+_EXCLUDE_TICKERS = {"AI", "ETF", "GDP", "IPO", "FAQ", "CEO", "CFO", "PR", "HR", "IT", "OK"}
 
 
 # ──────────────────────────────────────────────
@@ -187,13 +190,12 @@ def build_signals_for_reporter(news: List[Dict], top_n: int = 10) -> List[Dict]:
         # meta_data 是 JSON string，需要 parse
         meta = n.get("meta_data") or "{}"
         if isinstance(meta, str):
-            import json
             try:
                 meta = json.loads(meta)
             except json.JSONDecodeError:
                 meta = {}
         reason = meta.get("sentiment_reason", "") if isinstance(meta, dict) else ""
-        
+
         signals.append({
             "title": n["title"],
             "content": reason,
@@ -207,14 +209,13 @@ def build_signals_for_reporter(news: List[Dict], top_n: int = 10) -> List[Dict]:
 
 def extract_ticker(title: str) -> str:
     """從標題簡易提取股票代碼"""
-    import re
     # 台股: 4 位數字
     m = re.search(r"\b(\d{4})\b", title)
     if m:
         return f"{m.group(1)}.TW"
     # 美股: 大寫字母
     m = re.search(r"\b([A-Z]{1,5})\b", title)
-    if m:
+    if m and m.group(1) not in _EXCLUDE_TICKERS:
         return m.group(1)
     return ""
 
@@ -225,7 +226,6 @@ async def call_reporter_cli(signals: List[Dict], market: str = "both", output: s
         return {"error": "Reporter CLI not available"}
 
     # 構造 argparse.Namespace
-    import argparse
     args = argparse.Namespace(
         signals=json.dumps(signals, ensure_ascii=False),
         market=market,
@@ -243,7 +243,7 @@ async def call_reporter_cli(signals: List[Dict], market: str = "both", output: s
         return {"error": str(e)}
 
 
-def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict):
+def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict, date_utc: str):
     """輸出給 cron 的摘要"""
     now = datetime.now().strftime("%Y-%m-%d %H:%M UTC+8")
 
@@ -257,8 +257,8 @@ def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict):
 
     print(f"📝 Reporter: {reporter_result}")
 
-    # Top/Bottom 5
-    news = fetch_today_news((datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d"))
+    # Top/Bottom 5（使用 pipeline 實際執行的 date_utc，而非昨天）
+    news = fetch_today_news(date_utc)
     market_news = filter_market_news(news)
     market_news.sort(key=lambda x: x["sentiment_score"], reverse=True)
 
@@ -271,7 +271,7 @@ def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict):
             print(f"   {n['sentiment_score']:+.2f} [{n['source']}] {n['title'][:70]}")
 
 
-async def main():
+async def main() -> int:
     parser = argparse.ArgumentParser(description="AlphaEar Cron Pipeline")
     parser.add_argument("--date", type=str, default=None, help="UTC date (YYYY-MM-DD), default today")
     parser.add_argument("--market", type=str, default="both", choices=["tw", "us", "both"])
@@ -301,13 +301,11 @@ async def main():
         reporter_result = {"mode": "hook-only"}
 
     # 4. 輸出摘要
-    print_summary(stats, hooks, reporter_result)
+    print_summary(stats, hooks, reporter_result, date_utc)
 
-    # 回傳 exit code
-    if "error" in reporter_result:
-        sys.exit(1)
-    sys.exit(0)
+    # 回傳 exit code（避免在 async 函數內呼叫 sys.exit）
+    return 1 if "error" in reporter_result else 0
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    sys.exit(asyncio.run(main()))

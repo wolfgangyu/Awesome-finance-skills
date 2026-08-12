@@ -19,6 +19,7 @@ from cron_pipeline import (
     build_signals_for_reporter,
     HOOK_THRESHOLDS,
     NON_MARKET_SOURCES,
+    _EXCLUDE_TICKERS,
 )
 
 
@@ -42,6 +43,14 @@ def test_extract_ticker_us():
 def test_extract_ticker_empty():
     assert extract_ticker("Market sentiment update") == ""
     print("✓ extract_ticker_empty")
+
+
+def test_extract_ticker_exclude():
+    """確認常見縮寫不會被誤判為美股代碼"""
+    assert extract_ticker("AI demand drives growth") == ""
+    assert extract_ticker("GDP data released") == ""
+    assert extract_ticker("IPO market heats up") == ""
+    print("✓ extract_ticker_exclude")
 
 
 def test_filter_lottery():
@@ -142,12 +151,20 @@ def test_constants():
     print("✓ constants")
 
 
+def test_exclude_tickers_constant():
+    """確認排除清單涵蓋已知誤判詞"""
+    for word in ("AI", "ETF", "GDP", "IPO", "CEO", "CFO"):
+        assert word in _EXCLUDE_TICKERS, f"{word} should be in _EXCLUDE_TICKERS"
+    print("✓ exclude_tickers_constant")
+
+
 def main():
     tests = [
         test_import,
         test_extract_ticker_tw,
         test_extract_ticker_us,
         test_extract_ticker_empty,
+        test_extract_ticker_exclude,
         test_filter_lottery,
         test_filter_reuters,
         test_hook_strong_negative,
@@ -157,6 +174,7 @@ def main():
         test_build_signals_meta_json_string,
         test_build_signals_meta_invalid,
         test_constants,
+        test_exclude_tickers_constant,
     ]
     failed = 0
     for t in tests:

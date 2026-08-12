@@ -41,7 +41,7 @@ python3 ~/Awesome-finance-skills/scripts/cron_pipeline.py --market both
 | `--market` | `both` | tw / us / both |
 | `--output` | `markdown` | markdown / json / line |
 | `--skip-reporter` | false | 只補分不觸發 Reporter |
-| `--hook-only` | false | 只檢查 Hook 不生成報告 |
+| `--hook-only` | false | 只檢查 Hook 條件（仍會執行關鍵字補分） |
 
 ## Hook 觸發條件
 
