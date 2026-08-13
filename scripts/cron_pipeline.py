@@ -14,10 +14,14 @@ import sys
 import asyncio
 import sqlite3
 import re
-import time
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
+
+try:
+    from zoneinfo import ZoneInfo  # Python 3.9+
+except ImportError:
+    from backports.zoneinfo import ZoneInfo  # fallback for older Python
 
 # ──────────────────────────────────────────────
 # 環境設定（解決 alphaear-reporter hyphen 套件問題）
@@ -244,9 +248,13 @@ async def call_reporter_cli(signals: List[Dict], market: str = "both", output: s
         return {"error": str(e)}
 
 
-def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict, date_utc: str):
+def print_summary(stats: Dict, hooks: Dict, reporter_result: Dict, date_utc: str, tz_name: str = "Asia/Taipei"):
     """輸出給 cron 的摘要"""
-    now = datetime.now().strftime("%Y-%m-%d %H:%M UTC+8")
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        tz = timezone(timedelta(hours=8))  # fallback to UTC+8
+    now = datetime.now(tz).strftime("%Y-%m-%d %H:%M %Z")
 
     print(f"=== AlphaEar Cron Pipeline === {now}")
     print(f"📊 Keyword scoring: {stats}")
@@ -282,13 +290,7 @@ async def main() -> int:
     parser.add_argument("--tz", type=str, default="Asia/Taipei", help="時區 (IANA 格式)，用於顯示與日誌時間戳記")
     args = parser.parse_args()
 
-    # 設定時區供 print_summary 使用
-    import os
-    os.environ["TZ"] = args.tz
-    if hasattr(time, "tzset"):
-        time.tzset()
-
-    date_utc = args.date or datetime.now().strftime("%Y-%m-%d")
+    date_utc = args.date or datetime.now(ZoneInfo(args.tz)).strftime("%Y-%m-%d")
 
     # 1. 關鍵字補分
     stats = run_keyword_scoring(date_utc)
@@ -309,7 +311,7 @@ async def main() -> int:
         reporter_result = {"mode": "hook-only"}
 
     # 4. 輸出摘要
-    print_summary(stats, hooks, reporter_result, date_utc)
+    print_summary(stats, hooks, reporter_result, date_utc, tz_name=args.tz)
 
     # 回傳 exit code（避免在 async 函數內呼叫 sys.exit）
     return 1 if "error" in reporter_result else 0

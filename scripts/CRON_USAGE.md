@@ -121,4 +121,4 @@ hermes cron create "15 14 * * 1-5" "Run ~/cron-scripts/run_alphaear_news.sh then
 hermes cron create "30 14 * * 1-5" "執行 python3 ~/Awesome-finance-skills/scripts/cron_pipeline.py --market tw" --name "alphaear-sentiment Taiwan close" --deliver origin
 ```
 
-> ⚠️ 夏/冬令切換需手動執行上述 `hermes cron edit --schedule`。未來若需自動化，可在 `cron_pipeline.py` 加入 `--tz` 參數並配合系統時區。
+> ⚠️ 夏/冬令切換需手動執行上述 `hermes cron edit --schedule`。`cron_pipeline.py` 支援 `--tz` 參數自訂時區（預設 `Asia/Taipei`）。
