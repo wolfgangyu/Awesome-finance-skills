@@ -14,6 +14,7 @@ import sys
 import asyncio
 import sqlite3
 import re
+import time
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional
@@ -92,7 +93,7 @@ def run_keyword_scoring(date_utc: str) -> Dict[str, Any]:
         cur = conn.cursor()
         cur.execute("""
             SELECT id, title, content, source FROM daily_news
-            WHERE publish_time >= ? AND (sentiment_score IS NULL OR sentiment_score = 0.0)
+            WHERE crawl_time >= ? AND (sentiment_score IS NULL OR sentiment_score = 0.0)
         """, (date_utc,))
         rows = cur.fetchall()
 
@@ -119,7 +120,7 @@ def fetch_today_news(date_utc: str) -> List[Dict]:
         cur.execute("""
             SELECT id, title, url, source, sentiment_score, meta_data, publish_time
             FROM daily_news
-            WHERE publish_time >= ? AND sentiment_score IS NOT NULL
+            WHERE crawl_time >= ? AND sentiment_score IS NOT NULL
               AND ABS(sentiment_score) > 0.1
             ORDER BY sentiment_score DESC
         """, (date_utc,))
